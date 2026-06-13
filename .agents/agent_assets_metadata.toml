@@ -1,0 +1,8 @@
+uploads = []
+outputs = []
+
+[[generated]]
+id = "PPSKqEZ6K4XjKmn3Yg227"
+uri = "file://artifacts/vodacharge/assets/images/icon.png"
+type = "image"
+title = "vodacharge-icon"

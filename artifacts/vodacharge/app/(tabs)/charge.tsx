@@ -119,6 +119,7 @@ export default function ChargeScreen() {
   const [pin, setPin] = useState('');
   const [resultOk, setResultOk] = useState(false);
   const [resultMsg, setResultMsg] = useState('');
+  const [sendingStep, setSendingStep] = useState('');
 
   const topPad = Platform.OS === 'web' ? 67 : insets.top;
   const botPad = Platform.OS === 'web' ? 34 : insets.bottom;
@@ -145,17 +146,26 @@ export default function ChargeScreen() {
   };
 
   const doSend = async () => {
-    if (!receiver.trim() || receiver.length < 10) { setError('أدخل رقم المستلم بشكل صحيح'); return; }
-    if (!pin.trim() || pin.length < 4) { setError('أدخل الـ PIN بشكل صحيح'); return; }
+    if (!receiver.trim() || !receiver.startsWith('01') || receiver.length !== 11 || !/^\d+$/.test(receiver)) {
+      setError('الرقم يجب أن يكون 11 رقم ويبدأ بـ 01'); return;
+    }
+    if (!pin.trim() || pin.length !== 6 || !/^\d+$/.test(pin)) {
+      setError('PIN فودافون كاش يجب أن يكون 6 أرقام بالضبط'); return;
+    }
     if (!selectedProd) return;
-    const tok = localToken ?? storedToken;
     const msisdnSender = localMsisdn ?? msisdn;
-    if (!tok || !msisdnSender) { setError('يجب تسجيل الدخول أولاً'); setStep('init'); return; }
+    if (!msisdnSender) { setError('يجب تسجيل الدخول أولاً'); setStep('init'); return; }
     setError('');
+    setSendingStep('تجديد التوكن...');
     setStep('sending');
     setLoading(true);
     try {
-      await sendProductOrder(tok, msisdnSender, receiver, pin, selectedProd.id);
+      // تجديد التوكن مباشرةً قبل الطلب (نفس ما يفعله السكريبت)
+      const { seamlessToken } = await getSeamlessAndMsisdn();
+      const freshToken = await getAccessToken(seamlessToken);
+      setLocalToken(freshToken);
+      setSendingStep('إرسال الطلب...');
+      await sendProductOrder(freshToken, msisdnSender, receiver, pin, selectedProd.id);
       const tx = {
         id: Date.now().toString() + Math.random().toString(36).substr(2, 6),
         productName: selectedProd.name,
@@ -250,8 +260,22 @@ export default function ChargeScreen() {
             <View style={[styles.sendingRing, { borderColor: c.primary }]}>
               <ActivityIndicator size="large" color={c.primary} />
             </View>
-            <Text style={[styles.sendingText, { color: c.text }]}>جاري إرسال الطلب...</Text>
-            <Text style={[styles.sendingSub, { color: c.textMuted }]}>يرجى الانتظار</Text>
+            <Text style={[styles.sendingText, { color: c.text }]}>{sendingStep || 'جاري المعالجة...'}</Text>
+            <Text style={[styles.sendingSub, { color: c.textMuted }]}>يرجى الانتظار ولا تغلق التطبيق</Text>
+            {/* Step indicators */}
+            <View style={{ gap: 8, marginTop: 8 }}>
+              {[
+                { lbl: 'تجديد التوكن', done: sendingStep === 'إرسال الطلب...' || sendingStep === '' },
+                { lbl: 'إرسال الطلب', done: false },
+              ].map((s) => (
+                <View key={s.lbl} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+                  {s.done
+                    ? <Ionicons name="checkmark-circle" size={16} color={c.success} />
+                    : <ActivityIndicator size="small" color={c.primary} />}
+                  <Text style={[styles.sendingSub, { color: s.done ? c.success : c.text }]}>{s.lbl}</Text>
+                </View>
+              ))}
+            </View>
           </View>
         )}
 
@@ -408,8 +432,11 @@ export default function ChargeScreen() {
 
               {/* PIN */}
               <View style={styles.field}>
-                <Text style={[styles.label, { color: c.textSecondary }]}>PIN فودافون كاش</Text>
-                <View style={[styles.inputWrap, { backgroundColor: 'rgba(255,255,255,0.05)', borderColor: c.border }]}>
+                <Text style={[styles.label, { color: c.textSecondary }]}>PIN فودافون كاش (6 أرقام)</Text>
+                <View style={[styles.inputWrap, {
+                  backgroundColor: 'rgba(255,255,255,0.05)',
+                  borderColor: pin.length === 6 ? 'rgba(0,230,118,0.4)' : c.border,
+                }]}>
                   <Ionicons name="lock-closed-outline" size={16} color={c.textMuted} />
                   <TextInput
                     style={[styles.input, { color: c.text, letterSpacing: 4 }]}
@@ -419,9 +446,10 @@ export default function ChargeScreen() {
                     secureTextEntry
                     value={pin}
                     onChangeText={setPin}
-                    maxLength={8}
+                    maxLength={6}
                     textAlign="right"
                   />
+                  {pin.length === 6 && <Ionicons name="checkmark-circle" size={16} color={c.success} />}
                 </View>
               </View>
 
@@ -435,7 +463,7 @@ export default function ChargeScreen() {
               <BigButton
                 label={`إرسال ${selectedProd.tag} ← ${receiver || '...'}`}
                 onPress={doSend}
-                disabled={!receiver || !pin}
+                disabled={receiver.length !== 11 || pin.length !== 6}
                 icon="send"
               />
             </View>

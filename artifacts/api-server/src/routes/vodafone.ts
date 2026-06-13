@@ -14,8 +14,14 @@ const HEADERS_BASE: Record<string, string> = {
   "device-id": "b26ba335813fad21",
 };
 
+function randomUUID(): string {
+  return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === "x" ? r : (r & 0x3) | 0x8).toString(16);
+  });
+}
+
 // GET /api/vodafone/seamless
-// Called from browser — server forwards to Vodafone using X-Forwarded-For of the real client IP
 router.get("/seamless", async (req, res) => {
   try {
     const clientIp =
@@ -37,16 +43,13 @@ router.get("/seamless", async (req, res) => {
     });
 
     if (!response.ok) {
-      res
-        .status(response.status)
-        .json({ error: `فشل الاتصال بسيرفر فودافون (${response.status})` });
+      res.status(response.status).json({ error: `فشل الاتصال بسيرفر فودافون (${response.status})` });
       return;
     }
 
     const data = await response.json();
     const raw = data.msisdn as string;
     const msisdn = raw && raw.startsWith("1") ? "0" + raw : raw;
-
     res.json({ seamlessToken: data.seamlessToken, msisdn });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "خطأ غير متوقع";
@@ -59,14 +62,9 @@ router.get("/seamless", async (req, res) => {
 router.post("/token", async (req, res) => {
   try {
     const { seamlessToken } = req.body as { seamlessToken: string };
-    if (!seamlessToken) {
-      res.status(400).json({ error: "seamlessToken مطلوب" });
-      return;
-    }
+    if (!seamlessToken) { res.status(400).json({ error: "seamlessToken مطلوب" }); return; }
 
-    const url =
-      "https://mobile.vodafone.com.eg/auth/realms/vf-realm/protocol/openid-connect/token";
-
+    const url = "https://mobile.vodafone.com.eg/auth/realms/vf-realm/protocol/openid-connect/token";
     const payload = new URLSearchParams({
       grant_type: "password",
       client_secret: "b86e30a8-ae29-467a-a71f-65c73f2ff5e3",
@@ -89,9 +87,7 @@ router.post("/token", async (req, res) => {
     });
 
     if (!response.ok) {
-      res
-        .status(response.status)
-        .json({ error: `فشل الحصول على Access Token (${response.status})` });
+      res.status(response.status).json({ error: `فشل الحصول على Access Token (${response.status})` });
       return;
     }
 
@@ -107,23 +103,20 @@ router.post("/token", async (req, res) => {
 // POST /api/vodafone/order
 router.post("/order", async (req, res) => {
   try {
-    const { accessToken, msisdnSender, receiver, pin, selectedProduct } =
-      req.body as {
-        accessToken: string;
-        msisdnSender: string;
-        receiver: string;
-        pin: string;
-        selectedProduct: string;
-      };
+    const { accessToken, msisdnSender, receiver, pin, selectedProduct } = req.body as {
+      accessToken: string;
+      msisdnSender: string;
+      receiver: string;
+      pin: string;
+      selectedProduct: string;
+    };
 
     if (!accessToken || !msisdnSender || !receiver || !pin || !selectedProduct) {
       res.status(400).json({ error: "بيانات ناقصة" });
       return;
     }
 
-    const url =
-      "https://mobile.vodafone.com.eg/services/dxl/pom/productOrder";
-
+    const url = "https://mobile.vodafone.com.eg/services/dxl/pom/productOrder";
     const body = {
       channel: { name: "MobileApp" },
       orderItem: [
@@ -155,28 +148,33 @@ router.post("/order", async (req, res) => {
         Accept: "application/json",
         "Accept-Encoding": "gzip",
         "api-host": "ProductOrderingManagement",
+        "api-version": "v2",
         useCase: "CashFakkaAndMared",
-        "Content-Type": "application/json",
+        "Content-Type": "application/json; charset=UTF-8",
         Authorization: `Bearer ${accessToken}`,
-        "x-request-id": crypto.randomUUID(),
+        "X-Request-ID": randomUUID(),
+        msisdn: msisdnSender,
       },
       body: JSON.stringify(body),
     });
 
-    const data = await response.json();
+    const data = await response.json() as Record<string, unknown>;
 
     if (!response.ok) {
       res.status(response.status).json({
-        error: (data as { details?: string; reason?: string }).details ||
-          (data as { reason?: string }).reason ||
-          "فشلت عملية الشراء",
+        error: (data.details as string) || (data.reason as string) || `فشلت العملية (${response.status})`,
       });
       return;
     }
 
-    const d = data as { json?: { code?: string; reason?: string } };
-    if (d.json && d.json.code && d.json.code !== "0000") {
-      res.status(400).json({ error: d.json.reason || "فشلت عملية الشراء" });
+    // Check inner error codes
+    if (data.code && data.code !== "0000") {
+      res.status(400).json({ error: (data.reason as string) || "فشلت العملية" });
+      return;
+    }
+    const inner = data.json as Record<string, unknown> | undefined;
+    if (inner?.code && inner.code !== "0000") {
+      res.status(400).json({ error: (inner.reason as string) || "فشلت العملية" });
       return;
     }
 

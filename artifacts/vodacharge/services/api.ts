@@ -90,6 +90,13 @@ export const sendProductOrder = async (
     relatedParty: [{ id: pin, name: 'pin', role: 'Requestor' }],
     '@type': 'CashFakkaAndMared',
   };
+
+  // generate random request ID each call
+  const requestId = 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16);
+  });
+
   const response = await fetch(url, {
     method: 'POST',
     headers: {
@@ -97,19 +104,25 @@ export const sendProductOrder = async (
       Accept: 'application/json',
       'Accept-Encoding': 'gzip',
       'api-host': 'ProductOrderingManagement',
+      'api-version': 'v2',
       useCase: 'CashFakkaAndMared',
-      'Content-Type': 'application/json',
+      'Content-Type': 'application/json; charset=UTF-8',
       Authorization: `Bearer ${accessToken}`,
-      'x-request-id': 'bb81cbe5-0c77-4673-945e-d2c0de90007a',
+      'X-Request-ID': requestId,
+      msisdn: msisdnSender,
     },
     body: JSON.stringify(body),
   });
+
   const data = await response.json();
   if (!response.ok) {
-    throw new Error(data.details || data.reason || 'فشلت عملية الشراء');
+    throw new Error((data as any).details || (data as any).reason || `فشلت العملية (${response.status})`);
   }
-  if (data.json && data.json.code && data.json.code !== '0000') {
-    throw new Error(data.json.reason || 'فشلت عملية الشراء');
+  if ((data as any).code && (data as any).code !== '0000') {
+    throw new Error((data as any).reason || 'فشلت العملية');
+  }
+  if ((data as any).json && (data as any).json.code && (data as any).json.code !== '0000') {
+    throw new Error((data as any).json.reason || 'فشلت العملية');
   }
   return { success: true, raw: data };
 };
@@ -125,34 +138,32 @@ export type ProductItem = {
 
 export const products: { fakka: ProductItem[]; mared: ProductItem[] } = {
   fakka: [
-    { id: 'Fakka_2.5_Unite', name: 'كارت فكة — وحدات عادية', tag: '٢.٥ ج', price: '2.5', lbl: 'فكة ٢.٥ ج', amount: 2.5 },
-    { id: 'Fakka_4.25_Unite', name: 'كارت فكة — وحدات عادية', tag: '٤.٢٥ ج', price: '4.25', lbl: 'فكة ٤.٢٥ ج', amount: 4.25 },
-    { id: 'Fakka_5_Unite', name: 'كارت فكة — وحدات عادية', tag: '٥ ج', price: '5', lbl: 'فكة ٥ ج', amount: 5 },
-    { id: 'Fakka_6_NewUnite', name: 'كارت فكة — وحدات جديدة', tag: '٦ ج جديدة', price: '6', lbl: 'فكة ٦ ج جديدة', amount: 6 },
-    { id: 'Fakka_7_Unite', name: 'كارت فكة — وحدات عادية', tag: '٧ ج', price: '7', lbl: 'فكة ٧ ج', amount: 7 },
-    { id: 'Fakka_9_Unite', name: 'كارت فكة — وحدات عادية', tag: '٩ ج', price: '9', lbl: 'فكة ٩ ج', amount: 9 },
-    { id: 'Fakka_10_Unite', name: 'كارت فكة — وحدات عادية', tag: '١٠ ج', price: '10', lbl: 'فكة ١٠ ج', amount: 10 },
-    { id: 'Fakka_10_NewUnite', name: 'كارت فكة — وحدات جديدة', tag: '١٠ ج جديدة', price: '10', lbl: 'فكة ١٠ ج جديدة', amount: 10 },
-    { id: 'Fakka_10.5_Unite', name: 'كارت فكة — وحدات عادية', tag: '١٠.٥ ج', price: '10.5', lbl: 'فكة ١٠.٥ ج', amount: 10.5 },
-    { id: 'Fakka_11.5_Unite', name: 'كارت فكة — وحدات عادية', tag: '١١.٥ ج', price: '11.5', lbl: 'فكة ١١.٥ ج', amount: 11.5 },
-    { id: 'Fakka_12_Unite', name: 'كارت فكة — وحدات عادية', tag: '١٢ ج', price: '12', lbl: 'فكة ١٢ ج', amount: 12 },
-    { id: 'Fakka_13_Unite', name: 'كارت فكة — وحدات عادية', tag: '١٣ ج', price: '13', lbl: 'فكة ١٣ ج', amount: 13 },
-    { id: 'Fakka_14_Unite', name: 'كارت فكة — وحدات عادية', tag: '١٤ ج', price: '14', lbl: 'فكة ١٤ ج', amount: 14 },
-    { id: 'Fakka_15_Unite', name: 'كارت فكة — وحدات عادية', tag: '١٥ ج', price: '15', lbl: 'فكة ١٥ ج', amount: 15 },
-    { id: 'Fakka_20_Unite', name: 'كارت فكة — وحدات عادية', tag: '٢٠ ج', price: '20', lbl: 'فكة ٢٠ ج', amount: 20 },
-    { id: 'Fakka_25_Unite', name: 'كارت فكة — وحدات عادية', tag: '٢٥ ج', price: '25', lbl: 'فكة ٢٥ ج', amount: 25 },
-    { id: 'Fakka_30_Unite', name: 'كارت فكة — وحدات عادية', tag: '٣٠ ج', price: '30', lbl: 'فكة ٣٠ ج', amount: 30 },
-    { id: 'Fakka_50_Unite', name: 'كارت فكة — وحدات عادية', tag: '٥٠ ج', price: '50', lbl: 'فكة ٥٠ ج', amount: 50 },
+    { id: 'Fakka_2.5_Unite',     name: 'وحدات عادية',  tag: '٢.٥ ج',       price: '2.5',   lbl: 'فكة ٢.٥ ج',       amount: 2.5  },
+    { id: 'Fakka_4.25_Unite',    name: 'وحدات عادية',  tag: '٤.٢٥ ج',      price: '4.25',  lbl: 'فكة ٤.٢٥ ج',      amount: 4.25 },
+    { id: 'Fakka_5_Unite',       name: 'وحدات عادية',  tag: '٥ ج',          price: '5',     lbl: 'فكة ٥ ج',          amount: 5    },
+    { id: 'Fakka_6_NewUnite',    name: 'وحدات جديدة', tag: '٦ ج',          price: '6',     lbl: 'فكة ٦ ج جديدة',   amount: 6    },
+    { id: 'Fakka_7_Unite',       name: 'وحدات عادية',  tag: '٧ ج',          price: '7',     lbl: 'فكة ٧ ج',          amount: 7    },
+    { id: 'Fakka_9_Unite',       name: 'وحدات عادية',  tag: '٩ ج',          price: '9',     lbl: 'فكة ٩ ج',          amount: 9    },
+    { id: 'Fakka_10_Unite',      name: 'وحدات عادية',  tag: '١٠ ج',         price: '10',    lbl: 'فكة ١٠ ج',         amount: 10   },
+    { id: 'Fakka_10_NewUnite',   name: 'وحدات جديدة', tag: '١٠ ج',         price: '10',    lbl: 'فكة ١٠ ج جديدة',  amount: 10   },
+    { id: 'Fakka_10.5_Unite',    name: 'وحدات عادية',  tag: '١٠.٥ ج',      price: '10.5',  lbl: 'فكة ١٠.٥ ج',      amount: 10.5 },
+    { id: 'Fakka_11.5_Unite',    name: 'وحدات عادية',  tag: '١١.٥ ج',      price: '11.5',  lbl: 'فكة ١١.٥ ج',      amount: 11.5 },
+    { id: 'Fakka_12_Unite',      name: 'وحدات عادية',  tag: '١٢ ج',         price: '12',    lbl: 'فكة ١٢ ج',         amount: 12   },
+    { id: 'Fakka_12.5_Unite',    name: 'وحدات عادية',  tag: '١٢.٥ ج',      price: '12.5',  lbl: 'فكة ١٢.٥ ج',      amount: 12.5 },
+    { id: 'Fakka_13_Unite',      name: 'وحدات عادية',  tag: '١٣ ج',         price: '13',    lbl: 'فكة ١٣ ج',         amount: 13   },
+    { id: 'Fakka_13.5_Unite',    name: 'وحدات عادية',  tag: '١٣.٥ ج',      price: '13.5',  lbl: 'فكة ١٣.٥ ج',      amount: 13.5 },
+    { id: 'Fakka_15_Unite',      name: 'وحدات عادية',  tag: '١٥ ج',         price: '15',    lbl: 'فكة ١٥ ج',         amount: 15   },
+    { id: 'Fakka_15_NewUnite',   name: 'وحدات جديدة', tag: '١٥ ج',         price: '15',    lbl: 'فكة ١٥ ج جديدة',  amount: 15   },
+    { id: 'Fakka_15.5_Unite',    name: 'وحدات عادية',  tag: '١٥.٥ ج',      price: '15.5',  lbl: 'فكة ١٥.٥ ج',      amount: 15.5 },
+    { id: 'Fakka_16.5_Unite',    name: 'وحدات عادية',  tag: '١٦.٥ ج',      price: '16.5',  lbl: 'فكة ١٦.٥ ج',      amount: 16.5 },
+    { id: 'Fakka_17.5_Unite',    name: 'وحدات عادية',  tag: '١٧.٥ ج',      price: '17.5',  lbl: 'فكة ١٧.٥ ج',      amount: 17.5 },
+    { id: 'Fakka_19.5_NewUnite', name: 'وحدات جديدة', tag: '١٩.٥ ج',      price: '19.5',  lbl: 'فكة ١٩.٥ ج جديدة', amount: 19.5 },
+    { id: 'Fakka_20_Unite',      name: 'وحدات عادية',  tag: '٢٠ ج',         price: '20',    lbl: 'فكة ٢٠ ج',         amount: 20   },
+    { id: 'Fakka_26_Unite',      name: 'وحدات عادية',  tag: '٢٦ ج',         price: '26',    lbl: 'فكة ٢٦ ج',         amount: 26   },
   ],
   mared: [
-    { id: 'Mared_5_Unite', name: 'كارت ماريد', tag: '٥ ج', price: '5', lbl: 'ماريد ٥ ج', amount: 5 },
-    { id: 'Mared_7_Unite', name: 'كارت ماريد', tag: '٧ ج', price: '7', lbl: 'ماريد ٧ ج', amount: 7 },
-    { id: 'Mared_10_Unite', name: 'كارت ماريد', tag: '١٠ ج', price: '10', lbl: 'ماريد ١٠ ج', amount: 10 },
-    { id: 'Mared_15_Unite', name: 'كارت ماريد', tag: '١٥ ج', price: '15', lbl: 'ماريد ١٥ ج', amount: 15 },
-    { id: 'Mared_20_Unite', name: 'كارت ماريد', tag: '٢٠ ج', price: '20', lbl: 'ماريد ٢٠ ج', amount: 20 },
-    { id: 'Mared_25_Unite', name: 'كارت ماريد', tag: '٢٥ ج', price: '25', lbl: 'ماريد ٢٥ ج', amount: 25 },
-    { id: 'Mared_30_Unite', name: 'كارت ماريد', tag: '٣٠ ج', price: '30', lbl: 'ماريد ٣٠ ج', amount: 30 },
-    { id: 'Mared_50_Unite', name: 'كارت ماريد', tag: '٥٠ ج', price: '50', lbl: 'ماريد ٥٠ ج', amount: 50 },
-    { id: 'Mared_100_Unite', name: 'كارت ماريد', tag: '١٠٠ ج', price: '100', lbl: 'ماريد ١٠٠ ج', amount: 100 },
+    { id: 'Mared_10_Minuts', name: 'دقائق ماريد',  tag: '١٠ ج', price: '10', lbl: 'ماريد دقائق ١٠ ج', amount: 10 },
+    { id: 'Mared_10_Flexs',  name: 'فليكس ماريد', tag: '١٠ ج', price: '10', lbl: 'ماريد فليكس ١٠ ج', amount: 10 },
+    { id: 'Mared_10_Social', name: 'سوشيال ماريد', tag: '١٠ ج', price: '10', lbl: 'ماريد سوشيال ١٠ ج', amount: 10 },
   ],
 };

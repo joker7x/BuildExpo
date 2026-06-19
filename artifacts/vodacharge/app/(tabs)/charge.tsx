@@ -165,7 +165,7 @@ export default function ChargeScreen() {
       const freshToken = await getAccessToken(seamlessToken);
       setLocalToken(freshToken);
       setSendingStep('إرسال الطلب...');
-      await sendProductOrder(freshToken, msisdnSender, receiver, pin, selectedProd.id);
+      const result = await sendProductOrder(freshToken, msisdnSender, receiver, pin, selectedProd.id);
       const tx = {
         id: Date.now().toString() + Math.random().toString(36).substr(2, 6),
         productName: selectedProd.name,
@@ -180,7 +180,7 @@ export default function ChargeScreen() {
       addTransaction(tx);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setResultOk(true);
-      setResultMsg(`تم شحن ${selectedProd.lbl} بنجاح للرقم ${receiver}`);
+      setResultMsg(`تم شحن ${selectedProd.lbl} بنجاح للرقم ${receiver}\n\n${result.rawText}`);
       setStep('done');
     } catch (e: unknown) {
       const tx = {
@@ -197,7 +197,8 @@ export default function ChargeScreen() {
       addTransaction(tx);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error);
       setResultOk(false);
-      setResultMsg(e instanceof Error ? e.message : 'فشلت العملية');
+      // Show full error including raw API response for debugging
+      setResultMsg(e instanceof Error ? e.message : String(e));
       setStep('done');
     } finally {
       setLoading(false);
@@ -249,7 +250,13 @@ export default function ChargeScreen() {
             <Text style={[styles.resultTitle, { color: resultOk ? c.success : c.primary }]}>
               {resultOk ? 'تمت العملية بنجاح ✓' : 'فشلت العملية'}
             </Text>
-            <Text style={[styles.resultMsg, { color: c.textSecondary }]}>{resultMsg}</Text>
+            {/* Raw API response — full debug output */}
+            <View style={[styles.rawBox, { backgroundColor: 'rgba(0,0,0,0.4)', borderColor: 'rgba(255,255,255,0.1)' }]}>
+              <Text style={styles.rawLabel}>رد Vodafone API:</Text>
+              <ScrollView style={{ maxHeight: 200 }} nestedScrollEnabled>
+                <Text selectable style={[styles.rawText, { color: c.textSecondary }]}>{resultMsg}</Text>
+              </ScrollView>
+            </View>
             <BigButton label="عملية جديدة" onPress={reset} icon="refresh" />
           </View>
         )}
@@ -598,4 +605,9 @@ const styles = StyleSheet.create({
   },
   sendingText: { fontSize: 17, fontWeight: '800' },
   sendingSub: { fontSize: 13 },
+  rawBox: {
+    width: '100%', borderRadius: 12, borderWidth: 1, padding: 12,
+  },
+  rawLabel: { fontSize: 10, color: '#666', fontWeight: '700', marginBottom: 6, textAlign: 'right' },
+  rawText: { fontSize: 11, fontFamily: Platform.OS === 'ios' ? 'Menlo' : 'monospace', lineHeight: 17 },
 });

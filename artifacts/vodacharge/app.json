@@ -39,6 +39,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "8e2caf93-f490-470e-8f4b-80d487d9df27"
+      }
+    },
+    "owner": "wagihm"
   }
 }

@@ -73,7 +73,13 @@ function ProductCard({ p, selected, onPress, accent }: {
   p: ProductItem; selected: boolean; onPress: () => void; accent: string;
 }) {
   const c = useColors();
+  // derive display type from the product ID — same way the Python script names them
   const isNew = p.id.includes('New');
+  const isMared = p.id.startsWith('Mared');
+  const subType = isMared
+    ? (p.id.includes('Minuts') ? 'دقائق' : p.id.includes('Flexs') ? 'فليكس' : 'سوشيال')
+    : (isNew ? 'وحدات جديدة' : 'وحدات عادية');
+
   return (
     <TouchableOpacity
       onPress={() => { Haptics.selectionAsync(); onPress(); }}
@@ -82,23 +88,34 @@ function ProductCard({ p, selected, onPress, accent }: {
         styles.prodCard,
         {
           backgroundColor: selected ? `${accent}18` : 'rgba(255,255,255,0.04)',
-          borderColor: selected ? accent : 'rgba(255,255,255,0.08)',
-          borderWidth: selected ? 1.5 : 1,
+          borderColor: selected ? accent : isNew ? 'rgba(0,230,118,0.2)' : 'rgba(255,255,255,0.08)',
+          borderWidth: selected ? 2 : isNew ? 1 : 1,
         },
       ]}
     >
+      {/* Selected checkmark */}
       {selected && (
         <View style={[styles.checkBadge, { backgroundColor: accent }]}>
           <Ionicons name="checkmark" size={10} color="#fff" />
         </View>
       )}
-      {isNew && (
-        <View style={[styles.newBadge, { backgroundColor: 'rgba(0,230,118,0.15)', borderColor: 'rgba(0,230,118,0.35)' }]}>
-          <Text style={{ fontSize: 8, color: '#00E676', fontWeight: '800' }}>جديد</Text>
+
+      {/* NEW badge — top-left, green pill */}
+      {isNew && !selected && (
+        <View style={[styles.newBadge, { backgroundColor: '#00E676', borderColor: '#00E676' }]}>
+          <Text style={{ fontSize: 7, color: '#000', fontWeight: '900', letterSpacing: 0.3 }}>NEW</Text>
         </View>
       )}
-      <Text style={[styles.prodAmount, { color: selected ? accent : c.text }]}>{p.tag}</Text>
-      <Text style={[styles.prodSub, { color: c.textMuted }]} numberOfLines={1}>{p.name}</Text>
+
+      {/* Price */}
+      <Text style={[styles.prodAmount, { color: selected ? accent : isNew ? '#00E676' : c.text }]}>
+        {p.tag}
+      </Text>
+
+      {/* Type label */}
+      <Text style={[styles.prodSub, { color: isNew ? 'rgba(0,230,118,0.7)' : c.textMuted }]} numberOfLines={1}>
+        {subType}
+      </Text>
     </TouchableOpacity>
   );
 }

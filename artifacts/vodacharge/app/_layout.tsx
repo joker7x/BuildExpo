@@ -1,3 +1,4 @@
+import { Ionicons } from '@expo/vector-icons';
 import {
   Inter_400Regular,
   Inter_500Medium,
@@ -34,6 +35,8 @@ export default function RootLayout() {
     Inter_500Medium,
     Inter_600SemiBold,
     Inter_700Bold,
+    // Load Ionicons font explicitly so icons render correctly
+    ...Ionicons.font,
   });
 
   useEffect(() => {
